@@ -1010,6 +1010,7 @@ export const EXTRA_DRILL_ITEMS: DrillItem[] = [
     formula: "E.book-value",
     area: "E",
     topic: "BONDS",
+    focus: ["bond-amortization"],
     prompt: "The book value of a bond just after the $t$-th coupon, from its price $P$ (retrospective form).",
     correct: { latex: `P(1+i)^t - Fr\\,${SN("t")}`, f: (s) => s.Pr * Math.pow(1 + s.i, s.t) - s.F * s.r * sn(s.t, s.i) },
     wrong: [
@@ -1026,6 +1027,7 @@ export const EXTRA_DRILL_ITEMS: DrillItem[] = [
     formula: "E.bond-amortization",
     area: "E",
     topic: "BONDS",
+    focus: ["bond-amortization"],
     prompt: "For a bond bought at a discount ($Fr < Ci$), the amount by which the book value is written *up* at coupon $t$.",
     correct: { latex: "(Ci - Fr)\\,v^{n-t+1}", f: (s) => (s.C * s.i - s.F * s.r) * v(s.i, s.n - s.t + 1) },
     wrong: [
@@ -1042,6 +1044,7 @@ export const EXTRA_DRILL_ITEMS: DrillItem[] = [
     formula: "E.bond-amortization",
     area: "E",
     topic: "BONDS",
+    focus: ["bond-amortization"],
     prompt: "The interest earned (at the purchase yield $i$) in the $t$-th coupon period of a bond.",
     correct: { latex: "I_t = i\\,BV_{t-1}", f: (s) => s.i * bookValue(s, s.t - 1) },
     wrong: [
@@ -1077,6 +1080,7 @@ export const EXTRA_DRILL_ITEMS: DrillItem[] = [
     formula: "E.premium-discount",
     area: "E",
     topic: "BONDS",
+    focus: ["bond-amortization"],
     prompt: "The premium $P - C$ on a bond with $Fr > Ci$ ($n$ coupons, yield $i$).",
     correct: { latex: `(Fr - Ci)\\,${AN("n")}`, f: (s) => (s.F * s.r - s.C * s.i) * an(s.n, s.i) },
     wrong: [

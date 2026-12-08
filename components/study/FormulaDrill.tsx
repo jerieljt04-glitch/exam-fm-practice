@@ -6,10 +6,16 @@ import { MathRenderer } from "@/components/MathRenderer";
 import { Badge, Button, Meter } from "@/components/ui";
 import { FORMULA_BY_ID } from "@/lib/formulas/registry";
 import { AREA_LABELS, type FormulaArea } from "@/lib/formulas/types";
-import { DRILL_BY_ID, DRILL_ITEMS, type DrillItem } from "@/lib/study/drill";
+import { DRILL_BY_ID, DRILL_FOCUS_LABELS, DRILL_ITEMS, type DrillFocus, type DrillItem } from "@/lib/study/drill";
 import { cn, shuffle } from "@/lib/utils";
 
 const AREAS = [...new Set(DRILL_ITEMS.map((d) => d.area))] as FormulaArea[];
+const FOCI = Object.keys(DRILL_FOCUS_LABELS) as DrillFocus[];
+
+/** A sheet section, a cross-section focus (`focus:<id>`), or everything. */
+type Selection = FormulaArea | "all" | `focus:${DrillFocus}`;
+const inSelection = (d: DrillItem, sel: Selection) =>
+  sel === "all" || (sel.startsWith("focus:") ? (d.focus ?? []).includes(sel.slice("focus:".length) as DrillFocus) : d.area === sel);
 const KEYS = ["A", "B", "C", "D"] as const;
 
 interface Shown {
@@ -28,7 +34,7 @@ async function record(item: DrillItem, correct: boolean, chosen: string) {
 }
 
 export function FormulaDrill({ missed }: { missed: string[] }) {
-  const [area, setArea] = useState<FormulaArea | "all">("all");
+  const [area, setArea] = useState<Selection>("all");
   const [onlyMissed, setOnlyMissed] = useState(false);
   const [length, setLength] = useState(10);
   const [round, setRound] = useState<Shown[] | null>(null);
@@ -37,7 +43,7 @@ export function FormulaDrill({ missed }: { missed: string[] }) {
   const [results, setResults] = useState<Array<{ id: string; correct: boolean }>>([]);
   const [missedNow, setMissedNow] = useState(new Set(missed));
 
-  const pool = useMemo(() => DRILL_ITEMS.filter((d) => (area === "all" || d.area === area) && (!onlyMissed || missedNow.has(d.id))), [area, onlyMissed, missedNow]);
+  const pool = useMemo(() => DRILL_ITEMS.filter((d) => inSelection(d, area) && (!onlyMissed || missedNow.has(d.id))), [area, onlyMissed, missedNow]);
 
   const start = () => {
     const picked = shuffle(pool).slice(0, length === 0 ? pool.length : length);
@@ -99,14 +105,23 @@ export function FormulaDrill({ missed }: { missed: string[] }) {
         )}
         <div className="flex flex-wrap items-end gap-3 rounded-lg border p-4 text-sm">
           <label className="space-y-1">
-            <span className="eyebrow block">Sheet section</span>
-            <select className="rounded-field border bg-elevated px-2 py-1.5" value={area} onChange={(e) => setArea(e.target.value as FormulaArea | "all")}>
+            <span className="eyebrow block">Sheet section or focus</span>
+            <select aria-label="Sheet section or focus" className="rounded-field border bg-elevated px-2 py-1.5" value={area} onChange={(e) => setArea(e.target.value as Selection)}>
               <option value="all">All sections ({DRILL_ITEMS.length})</option>
-              {AREAS.map((a) => (
-                <option key={a} value={a}>
-                  {a}. {AREA_LABELS[a]} ({DRILL_ITEMS.filter((d) => d.area === a).length})
-                </option>
-              ))}
+              <optgroup label="Sheet sections">
+                {AREAS.map((a) => (
+                  <option key={a} value={a}>
+                    {a}. {AREA_LABELS[a]} ({DRILL_ITEMS.filter((d) => d.area === a).length})
+                  </option>
+                ))}
+              </optgroup>
+              <optgroup label="Focus">
+                {FOCI.map((f) => (
+                  <option key={f} value={`focus:${f}`}>
+                    {DRILL_FOCUS_LABELS[f]} ({DRILL_ITEMS.filter((d) => inSelection(d, `focus:${f}`)).length})
+                  </option>
+                ))}
+              </optgroup>
             </select>
           </label>
           <label className="space-y-1">

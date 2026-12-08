@@ -15,6 +15,7 @@
 import { Ia, Da, adue, an, sdue, sn, v } from "../engine/finance";
 import type { FormulaArea } from "../formulas/types";
 import type { TopicId } from "../syllabus";
+import { BOND_AMORTIZATION_DRILL_ITEMS } from "./drill-bond-amortization";
 import { EXTRA_DRILL_ITEMS } from "./drill-extra";
 
 type S = Record<string, number>;
@@ -26,12 +27,21 @@ export interface DrillForm {
   f: (s: S) => number;
 }
 
+/** A cross-section theme that can be drilled on its own, beside the sheet sections. */
+export type DrillFocus = "bond-amortization";
+
+export const DRILL_FOCUS_LABELS: Record<DrillFocus, string> = {
+  "bond-amortization": "Bond amortization method (book value, write-downs, interest earned)",
+};
+
 export interface DrillItem {
   id: string;
   /** Formula library id the item drills. */
   formula: string;
   area: FormulaArea;
   topic: TopicId;
+  /** Themes the item belongs to (see DRILL_FOCUS_LABELS). */
+  focus?: DrillFocus[];
   /** What the formula must give (markup). */
   prompt: string;
   correct: DrillForm;
@@ -716,6 +726,7 @@ const CORE_DRILL_ITEMS: DrillItem[] = [
     formula: "E.book-value",
     area: "E",
     topic: "BONDS",
+    focus: ["bond-amortization"],
     prompt: "The book value of a bond just after the $t$-th coupon ($n$ coupons in total), at the purchase yield $i$.",
     correct: { latex: `Fr\\,${AN("n-t")} + Cv^{n-t}`, f: (s) => s.F * s.r * an(s.n - s.t, s.i) + s.C * v(s.i, s.n - s.t) },
     wrong: [
@@ -732,6 +743,7 @@ const CORE_DRILL_ITEMS: DrillItem[] = [
     formula: "E.bond-amortization",
     area: "E",
     topic: "BONDS",
+    focus: ["bond-amortization"],
     prompt: "For a bond bought at a premium ($Fr > Ci$), the amount of premium written down in coupon $t$.",
     correct: { latex: "(Fr - Ci)\\,v^{n-t+1}", f: (s) => (s.F * s.r - s.C * s.i) * v(s.i, s.n - s.t + 1) },
     wrong: [
@@ -973,8 +985,10 @@ const CORE_DRILL_ITEMS: DrillItem[] = [
   },
 ];
 
-/** The first bank (above) plus the second bank in drill-extra.ts, grouped by sheet section. */
+/** The first bank (above), the second bank in drill-extra.ts and the bond-amortization bank, grouped by sheet section. */
 const AREA_ORDER = ["A", "B", "C", "D", "E", "F", "G", "M"];
-export const DRILL_ITEMS: DrillItem[] = [...CORE_DRILL_ITEMS, ...EXTRA_DRILL_ITEMS].sort((a, b) => AREA_ORDER.indexOf(a.area) - AREA_ORDER.indexOf(b.area));
+export const DRILL_ITEMS: DrillItem[] = [...CORE_DRILL_ITEMS, ...EXTRA_DRILL_ITEMS, ...BOND_AMORTIZATION_DRILL_ITEMS].sort(
+  (a, b) => AREA_ORDER.indexOf(a.area) - AREA_ORDER.indexOf(b.area)
+);
 
 export const DRILL_BY_ID: Record<string, DrillItem> = Object.fromEntries(DRILL_ITEMS.map((d) => [d.id, d]));

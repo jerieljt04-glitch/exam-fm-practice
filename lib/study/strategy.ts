@@ -17,6 +17,7 @@
 import { Da, Ia, adue, an, sn, v } from "../engine/finance";
 import type { FormulaArea } from "../formulas/types";
 import type { TopicId } from "../syllabus";
+import { SOA_STRATEGY_QUESTIONS } from "./strategy-soa";
 
 export type StrategyKind = "plan" | "first-step" | "setup" | "trap";
 
@@ -34,6 +35,14 @@ export const STRATEGY_KIND_ASK: Record<StrategyKind, string> = {
   trap: "Which approach avoids the trap?",
 };
 
+/** Problem sets: the core bank, and multi-step problems in the shape of the SOA sample questions. */
+export type StrategyStyle = "core" | "soa";
+
+export const STRATEGY_STYLE_LABELS: Record<StrategyStyle, string> = {
+  core: "Core patterns",
+  soa: "SOA sample-style, multi-step",
+};
+
 export interface StrategyOption {
   /** The steps, in order (markup). A first-step or set-up option has one. */
   steps: string[];
@@ -48,6 +57,8 @@ export interface StrategyQuestion {
   topic: TopicId;
   area: FormulaArea;
   kind: StrategyKind;
+  /** Problem set; absent means "core". */
+  style?: StrategyStyle;
   /** A short name for the problem type. */
   title: string;
   /** The exam-style problem (markup). */
@@ -119,7 +130,7 @@ const SN = (n: string, rate = "") => `s_{\\overline{${n}|}${rate ? `\\,${rate}` 
 
 // ---------------------------------------------------------------- the bank
 
-export const STRATEGY_QUESTIONS: StrategyQuestion[] = [
+const CORE_STRATEGY_QUESTIONS: StrategyQuestion[] = [
   // ================================================================== TVM
   {
     id: "tvm-mixed-regimes",
@@ -1094,5 +1105,10 @@ export const STRATEGY_QUESTIONS: StrategyQuestion[] = [
 function PRICE_12(): number {
   return 60 * an(12, 0.08) + 1000 * v(0.08, 12);
 }
+
+/** The core bank, then the SOA sample-style set in strategy-soa.ts. */
+export const STRATEGY_QUESTIONS: StrategyQuestion[] = [...CORE_STRATEGY_QUESTIONS, ...SOA_STRATEGY_QUESTIONS];
+
+export const styleOf = (q: StrategyQuestion): StrategyStyle => q.style ?? "core";
 
 export const STRATEGY_BY_ID: Record<string, StrategyQuestion> = Object.fromEntries(STRATEGY_QUESTIONS.map((q) => [q.id, q]));

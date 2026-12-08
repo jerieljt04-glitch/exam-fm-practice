@@ -3,9 +3,9 @@ import katex from "katex";
 import { getConcept } from "../../lib/concepts/registry";
 import { FORMULA_BY_ID, FORMULAS } from "../../lib/formulas/registry";
 import { STUDY_CARDS, filterCards } from "../../lib/study/cards";
-import { DRILL_ITEMS } from "../../lib/study/drill";
+import { DRILL_FOCUS_LABELS, DRILL_ITEMS } from "../../lib/study/drill";
 import { QUICK_CHECKS } from "../../lib/study/quick-checks";
-import { STRATEGY_QUESTIONS } from "../../lib/study/strategy";
+import { STRATEGY_QUESTIONS, styleOf } from "../../lib/study/strategy";
 import { NEW_CARD, cardStage, nextSchedule } from "../../lib/study/schedule";
 import { parseMarkup } from "../../lib/math/markup";
 import { recordStudyAttempt, reviewCard, studyOverview } from "../../lib/server/study";
@@ -108,7 +108,31 @@ test("formula drill: every section of both sheets is drilled", () => {
   for (const d of DRILL_ITEMS) expect(TOPIC_ORDER.includes(d.topic), `${d.id}: unknown topic ${d.topic}`);
 });
 
+test("formula drill: the bond amortization focus covers the whole amortization box", () => {
+  for (const d of DRILL_ITEMS) for (const f of d.focus ?? []) expect(f in DRILL_FOCUS_LABELS, `${d.id}: unknown focus ${f}`);
+  const bonds = DRILL_ITEMS.filter((d) => d.focus?.includes("bond-amortization"));
+  expect(bonds.length >= 15, `bond amortization focus: only ${bonds.length} items`);
+  expect(bonds.every((d) => d.area === "E" && d.topic === "BONDS"), "bond amortization items belong to section E / BONDS");
+  // Book value (both forms and the recursion), interest earned, write-downs and write-ups, and their growth.
+  for (const formula of ["E.book-value", "E.bond-amortization"]) expect(bonds.some((d) => d.formula === formula), `bond amortization focus never drills ${formula}`);
+  for (const id of ["bond-bv-recursion", "bond-writedown-growth", "bond-interest-earned-premium", "bond-interest-earned-discount", "book-value", "book-value-retrospective"])
+    expect(bonds.some((d) => d.id === id), `bond amortization focus is missing ${id}`);
+});
+
 // ---------------------------------------------------------------- solution strategy
+
+test("solution strategy: the SOA sample-style set is multi-step, numerically checked and covers every topic", () => {
+  const soa = STRATEGY_QUESTIONS.filter((q) => styleOf(q) === "soa");
+  expect(soa.length >= 15, `SOA-style set too small: ${soa.length}`);
+  for (const topic of TOPIC_ORDER) expect(soa.some((q) => q.topic === topic), `SOA-style set has no ${topic} problem`);
+  for (const q of soa) {
+    expect(q.id.startsWith("soa-"), `${q.id}: SOA-style ids start with soa-`);
+    expect(Boolean(q.result), `${q.id}: SOA-style problems are checked numerically`);
+    expect(q.wrong.filter((w) => w.value).length >= 2, `${q.id}: most wrong plans should say where they lead`);
+  }
+  const multiStep = soa.filter((q) => q.correct.steps.length >= 2).length;
+  expect(multiStep >= 0.75 * soa.length, `only ${multiStep} SOA-style right plans have several steps`);
+});
 
 test("solution strategy: right plans reach the independently computed answer, wrong plans do not, markup typesets", () => {
   const ids = STRATEGY_QUESTIONS.map((q) => q.id);

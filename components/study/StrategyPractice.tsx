@@ -5,12 +5,23 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { MathRenderer } from "@/components/MathRenderer";
 import { Badge, Button, Meter } from "@/components/ui";
 import { FORMULA_BY_ID } from "@/lib/formulas/registry";
-import { STRATEGY_KIND_ASK, STRATEGY_KIND_LABELS, STRATEGY_QUESTIONS, type StrategyKind, type StrategyOption, type StrategyQuestion } from "@/lib/study/strategy";
+import {
+  STRATEGY_KIND_ASK,
+  STRATEGY_KIND_LABELS,
+  STRATEGY_QUESTIONS,
+  STRATEGY_STYLE_LABELS,
+  styleOf,
+  type StrategyKind,
+  type StrategyOption,
+  type StrategyQuestion,
+  type StrategyStyle,
+} from "@/lib/study/strategy";
 import { TOPIC_LABELS, TOPIC_ORDER, type TopicId } from "@/lib/syllabus";
 import { cn, pct, shuffle } from "@/lib/utils";
 
 const KEYS = ["A", "B", "C", "D"] as const;
 const KINDS = Object.keys(STRATEGY_KIND_LABELS) as StrategyKind[];
+const STYLES = Object.keys(STRATEGY_STYLE_LABELS) as StrategyStyle[];
 /** Seconds per question in a timed mock: recognising the plan, not calculating. */
 const SECONDS_PER_QUESTION = 90;
 
@@ -58,6 +69,7 @@ function Problem({ q, index, total }: { q: StrategyQuestion; index: number; tota
         <div className="flex flex-wrap gap-2">
           <Badge>{TOPIC_LABELS[q.topic]}</Badge>
           <Badge tone="primary">{STRATEGY_KIND_LABELS[q.kind]}</Badge>
+          {styleOf(q) === "soa" && <Badge>SOA-style · multi-step</Badge>}
         </div>
         <span className="tabular-nums">
           Question {index + 1} of {total}
@@ -155,6 +167,7 @@ export function StrategyPractice({ missed }: { missed: string[] }) {
   const [mode, setMode] = useState<Mode>("practice");
   const [topic, setTopic] = useState<TopicId | "all">("all");
   const [kind, setKind] = useState<StrategyKind | "all">("all");
+  const [problemSet, setProblemSet] = useState<StrategyStyle | "all">("all");
   const [length, setLength] = useState(10);
   const [timed, setTimed] = useState(true);
   const [onlyMissed, setOnlyMissed] = useState(false);
@@ -173,8 +186,11 @@ export function StrategyPractice({ missed }: { missed: string[] }) {
   const [reviewing, setReviewing] = useState<number | null>(null);
 
   const pool = useMemo(
-    () => STRATEGY_QUESTIONS.filter((q) => (topic === "all" || q.topic === topic) && (kind === "all" || q.kind === kind) && (!onlyMissed || missedNow.has(q.id))),
-    [topic, kind, onlyMissed, missedNow]
+    () =>
+      STRATEGY_QUESTIONS.filter(
+        (q) => (problemSet === "all" || styleOf(q) === problemSet) && (topic === "all" || q.topic === topic) && (kind === "all" || q.kind === kind) && (!onlyMissed || missedNow.has(q.id))
+      ),
+    [problemSet, topic, kind, onlyMissed, missedNow]
   );
   const size = Math.min(pool.length, length === 0 ? pool.length : length);
 
@@ -367,6 +383,17 @@ export function StrategyPractice({ missed }: { missed: string[] }) {
             ))}
           </div>
           <div className="flex flex-wrap items-end gap-3">
+            <label className="space-y-1">
+              <span className="eyebrow block">Problem set</span>
+              <select aria-label="Problem set" className="rounded-field border bg-elevated px-2 py-1.5" value={problemSet} onChange={(e) => setProblemSet(e.target.value as StrategyStyle | "all")}>
+                <option value="all">All problems ({STRATEGY_QUESTIONS.length})</option>
+                {STYLES.map((st) => (
+                  <option key={st} value={st}>
+                    {STRATEGY_STYLE_LABELS[st]} ({STRATEGY_QUESTIONS.filter((q) => styleOf(q) === st).length})
+                  </option>
+                ))}
+              </select>
+            </label>
             <label className="space-y-1">
               <span className="eyebrow block">Topic</span>
               <select className="rounded-field border bg-elevated px-2 py-1.5" value={topic} onChange={(e) => setTopic(e.target.value as TopicId | "all")}>
