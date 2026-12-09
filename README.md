@@ -222,9 +222,11 @@ These families value cash flows with a shared kit (`flows-kit.ts`) that handles 
 segments, payments every k periods and rate regimes. The answer uses closed forms; the
 independent check discounts payment by payment through the regimes.
 
-**Harder exams.** The exam simulation offers SOA standard, Mixed, Advanced, **Hard mix** (Advanced
-and Challenge only, three in five at Challenge) and **Challenge**; every setting builds the full
-30-question blueprint.
+**Harder exams.** The exam simulation offers four mock profiles (`lib/engine/mock-profiles.ts`):
+**Standard** (every question at SOA level), **Mixed** (built like a real sitting: 17 SOA-standard,
+9 Advanced and 4 Challenge questions spread across the topics, about 4 conceptual items, no Elite;
+the evidence is in `docs/exam-blueprint.md`), **Hard** (half Challenge, half Elite) and **Elite** (every calculation at Level 4); every
+profile builds the full 30-question blueprint.
 
 **Abandoned attempts count.** The approach memory reads the last six sessions *served* — submitted
 or not — so starting and abandoning an exam does not make its routes reappear in the next one.
@@ -236,11 +238,13 @@ arithmetic or unclear wording, and wrong options come from real misconceptions.
 
 ## How questions are generated and validated
 
-The bank has 233 parameterised templates: 88 numerical templates — including the single-formula and
-formula-integration templates and 12 Challenge templates added so every learning outcome has Level-3
-coverage — 12 composite calculation templates (ordered pairs, portfolio allocations, table-driven and
-cash-flow-schedule items) and 133 Concept Practice templates covering all 42 learning outcomes at
-SOA-standard and higher levels. Every wrong option is produced by a catalogued misconception —
+The bank has 313 parameterised templates: 168 numerical templates (core topic templates,
+single-formula and formula-integration templates, 12 Challenge templates so every learning outcome
+has Level-3 coverage, the 24 solution-approach and multi-route templates, 36 Elite templates, 22
+SOA-standard multi-case templates and 22 exam-shaped multi-case templates at SOA-standard and
+Advanced level), 12 composite calculation templates (ordered pairs, portfolio
+allocations, table-driven and cash-flow-schedule items) and 133 Concept Practice templates covering
+all 42 learning outcomes at SOA-standard and higher levels. Every wrong option is produced by a catalogued misconception —
 never by spacing numbers around the answer. `docs/calibration-report.md` gives the counts by topic,
 outcome, level, format and family. A numerical template supplies, for each question:
 
