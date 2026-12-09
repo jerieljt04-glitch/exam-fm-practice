@@ -24,6 +24,9 @@ import { ELITE_BOND_TEMPLATES } from "./elite-bonds";
 import { ELITE_ALM_TEMPLATES } from "./elite-alm";
 import { STANDARD_TVM_ANNUITY_TEMPLATES } from "./standard-tvm-annuities";
 import { STANDARD_LOAN_BOND_ALM_TEMPLATES } from "./standard-loans-bonds-alm";
+import { EXAM_TVM_ANNUITY_TEMPLATES } from "./exam-tvm-annuities";
+import { EXAM_LOAN_BOND_TEMPLATES } from "./exam-loans-bonds";
+import { EXAM_ALM_TEMPLATES } from "./exam-alm";
 
 /** The numerical question bank: parameterised templates, each producing validated variations. */
 export const TEMPLATES: QuestionTemplate[] = [
@@ -54,6 +57,10 @@ export const TEMPLATES: QuestionTemplate[] = [
   // SOA-standard multi-case bank: a returning template asks for different steps.
   ...STANDARD_TVM_ANNUITY_TEMPLATES,
   ...STANDARD_LOAN_BOND_ALM_TEMPLATES,
+  // Exam-shaped bank (levels 1–2): scenario types the real-exam blueprint draws on, several cases each.
+  ...EXAM_TVM_ANNUITY_TEMPLATES,
+  ...EXAM_LOAN_BOND_TEMPLATES,
+  ...EXAM_ALM_TEMPLATES,
 ];
 
 /** Typed-option templates: Concept Practice items and composite calculation items. */

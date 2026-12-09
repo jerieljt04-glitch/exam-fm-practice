@@ -1,7 +1,7 @@
 import { approachOf, recencyMaps } from "../../lib/engine/approach";
 import { buildQuestion } from "../../lib/engine/assemble";
-import { ELITE_MAX_CHALLENGE_ITEMS, MIN_ELITE_STEPS, buildSession, mockProfileOf } from "../../lib/engine/session";
-import { TEMPLATE_BY_ID, assertEliteCoverage } from "../../lib/engine/templates";
+import { ELITE_MAX_CHALLENGE_ITEMS, EXAM_BLUEPRINT, MIN_ELITE_STEPS, blueprintLevelCounts, buildSession, mockProfileOf } from "../../lib/engine/session";
+import { ALL_TEMPLATES, TEMPLATE_BY_ID, assertEliteCoverage } from "../../lib/engine/templates";
 import { toPublicQuestion, type QuestionInstance } from "../../lib/engine/types";
 import { classifyAttempt, containsValue, numbersIn, type AttemptRecord } from "../../lib/analysis/attempts";
 import { evaluateHypotheses, masteryStatus } from "../../lib/analysis/mastery";
@@ -81,8 +81,39 @@ test("Hard mock: Challenge and Elite only, roughly half each", () => {
   expect(mockProfileOf("elite") === "ELITE_9" && mockProfileOf("hard") === "HARD_7" && mockProfileOf(1) === "STANDARD", "mock profiles map to difficulty settings");
 });
 
+test("Mixed mock is built like a real sitting: 17 standard, 9 Advanced, 4 Challenge, a few conceptual items, no Elite", () => {
+  const want = blueprintLevelCounts(30);
+  expect(want[1] === 17 && want[2] === 9 && want[3] === 4, `blueprint counts ${JSON.stringify(want)}`);
+  expect(blueprintLevelCounts(15)[1] + blueprintLevelCounts(15)[2] + blueprintLevelCounts(15)[3] === 15, "blueprint counts sum to the session size");
+  for (let s = 0; s < 5; s += 1) {
+    const { questions, flagged, shortfall } = buildSession({ mode: "EXAM", count: 30, difficulty: "mixed", seed: `blueprint-${s}` });
+    expect(questions.length === 30 && !shortfall, `seed ${s}: ${questions.length} questions`);
+    expect(flagged.length === 0, `seed ${s}: flagged templates ${flagged.join(", ")}`);
+    const levels = { 1: 0, 2: 0, 3: 0, 4: 0 } as Record<number, number>;
+    questions.forEach((q) => (levels[q.difficulty] += 1));
+    expect(levels[1] === 17 && levels[2] === 9 && levels[3] === 4 && levels[4] === 0, `seed ${s}: levels ${JSON.stringify(levels)}`);
+    const typed = questions.filter((q) => q.kind === "choice").length;
+    expect(typed >= Math.ceil(30 * EXAM_BLUEPRINT.style.min) && typed <= Math.floor(30 * EXAM_BLUEPRINT.style.max), `seed ${s}: ${typed} non-numerical items`);
+    const hardByTopic: Record<string, number> = {};
+    questions.filter((q) => q.difficulty === 3).forEach((q) => (hardByTopic[q.topic] = (hardByTopic[q.topic] ?? 0) + 1));
+    expect(Object.values(hardByTopic).every((n) => n <= 2), `seed ${s}: Challenge items bunched in one topic ${JSON.stringify(hardByTopic)}`);
+    const counts: Record<string, number> = {};
+    questions.forEach((q) => (counts[q.topic] = (counts[q.topic] ?? 0) + 1));
+    for (const [topic, expected] of Object.entries(EXAM_DISTRIBUTION)) expect(counts[topic] === expected, `seed ${s}: ${topic} has ${counts[topic]}, expected ${expected}`);
+    expect(new Set(questions.map((q) => q.templateId)).size === 30, `seed ${s}: repeated template`);
+  }
+  // The exam-shaped bank: every template offers more than one case, so a returning template looks different.
+  const examShaped = ALL_TEMPLATES.filter((t) => t.id.startsWith("ex-"));
+  expect(examShaped.length >= 20, `${examShaped.length} exam-shaped templates`);
+  for (const t of examShaped) {
+    const kases = new Set<string>();
+    for (const level of t.levels) for (let k = 0; k < 12; k += 1) kases.add(String(buildQuestion(TEMPLATE_BY_ID[t.id], level, `kase-${t.id}-${level}-${k}`).instance?.params.kase));
+    expect(kases.size >= 2, `${t.id}: only one case (${[...kases].join(", ")})`);
+  }
+});
+
 test("repeat mocks: unseen templates first; a template that returns comes back as a different case", () => {
-  for (const difficulty of [1, "hard", "elite"] as const) {
+  for (const difficulty of [1, "mixed", "hard", "elite"] as const) {
     const mocks = difficulty === 1 ? 4 : 3;
     const history: { sessionId: string; instance: QuestionInstance }[] = [];
     const served = new Map<string, number>();

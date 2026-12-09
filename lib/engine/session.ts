@@ -25,7 +25,7 @@ export const BUCKET_LABELS: Record<IntegrationBucket, string> = {
   reconstruct: "Reconstruction, derivation or algebraic reasoning",
 };
 /**
- * A fixed level, "mixed" (mostly SOA standard), "hard" (Challenge and Elite,
+ * A fixed level, "mixed" (built to the shape of a real sitting: EXAM_BLUEPRINT), "hard" (Challenge and Elite,
  * half each: target EL 6.5–8) or "elite" (every calculation at Elite level,
  * plus at most a few of the hardest Challenge concept traps: target EL 8.5–10).
  */
@@ -139,8 +139,67 @@ export interface BuiltSession {
   shortfall: Shortfall | null;
 }
 
-/** Mix of levels used when the difficulty is "mixed": mostly exam standard, with advanced and challenge items. */
-const MIXED_LEVELS: Difficulty[] = [1, 1, 1, 1, 1, 2, 2, 2, 3, 3];
+
+/**
+ * The "mixed" setting is built to the shape of a real Exam FM sitting rather
+ * than by drawing a random level for each slot (which let one mock carry two
+ * Challenge items and the next eight). See docs/exam-blueprint.md for the
+ * evidence behind these figures; they are an informed estimate, not an SOA
+ * specification, and this is the only place they are set.
+ *
+ * - Levels: 17 SOA-standard, 9 Advanced and 4 Challenge items in 30
+ *   (scaled for other lengths), no Elite: candidates and vendors place the
+ *   live exam around Adapt EL 4–6 and describe its hardest items as basic
+ *   principles in a complex setting, not trap after trap.
+ * - The Challenge and Advanced items are spread over the topics in proportion
+ *   to their weight, so no topic carries all the hard questions.
+ * - Mostly numerical: about 4 of 30 items are conceptual or statement items
+ *   (the SOA's sample set is overwhelmingly "Calculate …").
+ */
+export const EXAM_BLUEPRINT = {
+  levels: [
+    { level: 1 as Difficulty, share: 17 / 30 },
+    { level: 2 as Difficulty, share: 9 / 30 },
+    { level: 3 as Difficulty, share: 4 / 30 },
+  ],
+  style: { min: 0.1, max: 0.17, target: 0.14 } as StyleMix,
+} as const;
+
+/** Whole-question counts per level for a blueprint session of `count` questions (largest remainder). */
+export function blueprintLevelCounts(count: number): Record<1 | 2 | 3, number> {
+  const exact = EXAM_BLUEPRINT.levels.map(({ level, share }) => ({ level, x: share * count }));
+  const out = { 1: 0, 2: 0, 3: 0 } as Record<1 | 2 | 3, number>;
+  exact.forEach(({ level, x }) => (out[level as 1 | 2 | 3] = Math.floor(x + 1e-9)));
+  let left = count - out[1] - out[2] - out[3];
+  for (const { level } of [...exact].sort((a, b) => (b.x % 1) - (a.x % 1) || b.level - a.level)) {
+    if (left <= 0) break;
+    out[level as 1 | 2 | 3] += 1;
+    left -= 1;
+  }
+  return out;
+}
+
+/**
+ * Level for every slot of every topic under the blueprint: Challenge slots go
+ * to topics first (spread in proportion to topic size, at most what a topic
+ * holds), then Advanced slots over what is left, the rest SOA standard. Each
+ * topic's list is ordered so that its typed (non-numerical) slots, which are
+ * filled first, land on standard or Advanced levels where possible.
+ */
+function blueprintSlots(counts: Record<TopicId, number>, order: TopicId[], rng: Rng): Record<TopicId, Difficulty[]> {
+  const total = order.reduce((a, t) => a + counts[t], 0);
+  const levels = blueprintLevelCounts(total);
+  const hard = proportional(levels[3], counts, order);
+  const left = Object.fromEntries(order.map((t) => [t, counts[t] - hard[t]])) as Record<TopicId, number>;
+  const advanced = proportional(levels[2], left, order);
+  const out = {} as Record<TopicId, Difficulty[]>;
+  for (const t of order) {
+    const slots: Difficulty[] = [...Array(hard[t]).fill(3), ...Array(advanced[t]).fill(2), ...Array(counts[t] - hard[t] - advanced[t]).fill(1)];
+    out[t] = rng.shuffle(slots).sort((a, b) => (a === 3 ? 1 : 0) - (b === 3 ? 1 : 0));
+  }
+  return out;
+}
+/** Concept Practice at "mixed": an even spread, since those sessions drill ideas rather than simulate a sitting. */
 const MIXED_CONCEPT_LEVELS: Difficulty[] = [1, 1, 2, 2, 3];
 /** Mix of levels for the "hard" setting: no SOA-standard or Advanced items, half Challenge and half Elite. */
 const HARD_LEVELS: Difficulty[] = [3, 4];
@@ -255,10 +314,11 @@ function proportional(total: number, weights: Record<TopicId, number>, order: To
 
 // ---------------------------------------------------------------- selection
 
-function levelFor(setting: DifficultySetting, rng: Rng, mixed: Difficulty[] = MIXED_LEVELS): Difficulty {
+/** Level of one slot for a setting other than "mixed" (which follows EXAM_BLUEPRINT, or MIXED_CONCEPT_LEVELS in Concept Practice). */
+function levelFor(setting: Exclude<DifficultySetting, "mixed">, rng: Rng): Difficulty {
   if (setting === "hard") return rng.choice(HARD_LEVELS);
   if (setting === "elite") return 4;
-  return setting === "mixed" ? rng.choice(mixed) : setting;
+  return setting;
 }
 
 /** Nearest available level of a template to the one requested. */
@@ -472,7 +532,7 @@ export function buildSession(plan: SessionPlan): BuiltSession {
     const remaining = plan.count - questions.length;
     const topics = plan.topic ? ({ [plan.topic]: remaining } as Partial<Record<TopicId, number>>) : distributionFor(remaining, rng.shuffle(TOPIC_ORDER));
     const slots: Array<{ topic: TopicId; level: Difficulty }> = [];
-    for (const topic of TOPIC_ORDER) for (let k = 0; k < (topics[topic] ?? 0); k += 1) slots.push({ topic, level: levelFor(plan.difficulty, rng, MIXED_CONCEPT_LEVELS) });
+    for (const topic of TOPIC_ORDER) for (let k = 0; k < (topics[topic] ?? 0); k += 1) slots.push({ topic, level: plan.difficulty === "mixed" ? rng.choice(MIXED_CONCEPT_LEVELS) : levelFor(plan.difficulty, rng) });
 
     const fillConcept = (slot: { topic: TopicId; level: Difficulty }, anyTopic: boolean, repeat: boolean): boolean => {
       const candidates = pool
@@ -495,9 +555,12 @@ export function buildSession(plan: SessionPlan): BuiltSession {
   if (remaining > 0 && plan.mode !== "CONCEPT") {
     const strict = typeof plan.difficulty === "number" || plan.difficulty === "elite";
     const elite = plan.difficulty === "elite";
-    const mix = plan.styleMix === undefined ? (elite ? ELITE_STYLE : STYLE_MIX[plan.mode] ?? null) : plan.styleMix;
+    const blueprint = plan.difficulty === "mixed";
+    const defaultMix = elite ? ELITE_STYLE : blueprint && plan.mode === "EXAM" ? EXAM_BLUEPRINT.style : STYLE_MIX[plan.mode] ?? null;
+    const mix = plan.styleMix === undefined ? defaultMix : plan.styleMix;
     const order = rng.shuffle(TOPIC_ORDER);
     const counts = distributionFor(remaining, order);
+    const slotLevels = blueprint ? blueprintSlots(counts, order, rng) : null;
     const typedTotal = mix ? nonNumericCount(remaining, mix) : 0;
     const typedByTopic = proportional(typedTotal, counts, order);
     const typedPool = ALL_TEMPLATES.filter(isChoiceTemplate);
@@ -533,7 +596,7 @@ export function buildSession(plan: SessionPlan): BuiltSession {
 
     for (const topic of order) {
       for (let k = 0; k < counts[topic]; k += 1) {
-        const wanted = levelFor(plan.difficulty, rng);
+        const wanted = plan.difficulty === "mixed" ? slotLevels![topic][k] : levelFor(plan.difficulty, rng);
         const typed = k < typedByTopic[topic];
         if (fillOne(topic, wanted, typed) || fillOne(topic, wanted, !typed)) continue;
         if (!strict && fillAnyLevel(topic, wanted)) continue;

@@ -9,7 +9,12 @@ type Setting = 1 | 2 | 3 | 4 | "mixed" | "hard" | "elite";
 
 export const MOCK_PROFILES: Record<MockProfile, { difficulty: Setting; label: string; target: string; summary: string }> = {
   STANDARD: { difficulty: 1, label: "Standard", target: "SOA level", summary: "Every question at the SOA examination standard." },
-  MIXED: { difficulty: "mixed", label: "Mixed", target: "EL 4–6", summary: "Mostly SOA standard, with Advanced and Challenge items." },
+  MIXED: {
+    difficulty: "mixed",
+    label: "Mixed",
+    target: "EL 4–6",
+    summary: "Built like a real sitting: 17 SOA-standard, 9 Advanced and 4 Challenge questions with the hard ones spread across topics, about 4 conceptual items, no Elite.",
+  },
   HARD_7: { difficulty: "hard", label: "Hard", target: "EL 7–8", summary: "No standard or Advanced items: half Challenge, half Elite." },
   ELITE_9: { difficulty: "elite", label: "Elite", target: "EL 8.5–10", summary: "Every calculation at Elite level — four to six chained stages — with at most four Challenge concept traps." },
 };
